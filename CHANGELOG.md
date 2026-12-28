@@ -1,5 +1,29 @@
 # lg-luma
 
+## 3.29.0
+
+### Minor Changes
+
+- dfe00f0: Add a shortcut to LG’s network settings in Advanced Settings → Network. Remove the “Opening” message from Quick and Advanced Settings while keeping error messages visible.
+- aa39a1d: Update Lua widgets the moment something changes. A widget can keep a WebSocket or an MQTT connection open while Home is on screen, choose pictures by what arrives, show them large beside square light buttons, and send a message when you press OK. Home Assistant lights now update live, and Zigbee2MQTT lights work without Home Assistant.
+- cc3e362: Add smooth curve charts and interactive monthly and yearly history to the Lua Widget SDK. Add Solar on TV, choose bars or a curve, and set your price, currency and chart color. Connect a SOLARMAN Smart plant using international OpenAPI access.
+- 11bd1f4: Map a remote button to connect or disconnect a paired Bluetooth audio device, with sound switching to it without a confirmation prompt. Energy saving cycling now skips modes the TV refuses instead of stopping. Restarting the remote mapper no longer leaves Homebrew Channel unresponsive, which emptied Luma's lists.
+- cfbcda4: Connect Lua widgets to services that need an access token. A widget names its server and requests, you enter the token on the TV, and Luma sends it only to that server. Home Assistant and Sonarr examples are included.
+- cfbcda4: Authenticated widget feeds can send a service's own `X-` header, such as `X-Plex-Token`, and can reach a literal private IPv4 address when both the owner's grant and the feed allow LAN.
+- 4bc75aa: Sign in to a service from a Lua widget. Widgets can ask for account details on the TV, let you choose an account, switch things on or off with your token, and load posters or older months when needed. Home Assistant lights and Plex examples are included.
+
+### Patch Changes
+
+- 1217155: Retry Weather Forecast after 10 seconds when the network isn't ready at startup, instead of showing only the saved temperature for five minutes.
+- e02e107: Add Greek (Ελληνικά) to the TV and paired device language picker, with Greek dates, clock markers, weather search and font support.
+- b84eb69: Show installed apps as soon as `listApps` returns on TV instead of waiting for external input and USB storage queries, then merge inputs and USB storage in a follow-up update.
+- 03a83a1: Add Korean (`ko`) UI translation, locale date/clock formatting, and Weather Forecast weekday labels.
+- 4f70499: Translate “Restore default action” and its confirmation in all supported languages on the TV and paired devices.
+- 003842e: Translate more remote button mapping summaries, app rules, and confirmation messages on the TV and paired devices.
+- 2658e2b: Reuse Luna connections across worker calls and paired display captures so Homebrew Channel's service no longer gains a socket with every Luma refresh.
+- 1217155: Fix the sleep timer in Quick Settings and Advanced Settings so it turns the TV off. The row now shows the minutes left, and choosing a preset again restarts the timer.
+- eb21974: Show SOLARMAN monthly production totals on the first refresh instead of waiting for daily history to fill the year. Load older daily readings when you open a month.
+
 ## 3.28.0
 
 ### Minor Changes
