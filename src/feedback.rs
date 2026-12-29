@@ -124,21 +124,52 @@ impl Feedback {
 }
 
 fn synthesize(cue: Cue) -> Vec<f32> {
-    let (duration, start, end) = match cue {
-        Cue::Navigate => (0.045, 540., 420.),
-        Cue::Select => (0.085, 660., 990.),
-        Cue::Back => (0.075, 540., 330.),
+    let (duration, voices): (f32, &[(f32, f32, f32, f32)]) = match cue {
+        Cue::Navigate => (
+            0.044,
+            &[(610., 520., 0.075, 0.), (915., 780., 0.022, 0.003)],
+        ),
+        Cue::Select => (
+            0.09,
+            &[
+                (620., 760., 0.072, 0.),
+                (930., 1_140., 0.032, 0.008),
+                (1_240., 1_520., 0.014, 0.016),
+            ],
+        ),
+        Cue::Back => (0.078, &[(570., 390., 0.07, 0.), (855., 585., 0.026, 0.006)]),
     };
     let count = (duration * RATE as f32) as usize;
     (0..count)
         .map(|index| {
             let t = index as f32 / RATE as f32;
             let progress = index as f32 / (count - 1) as f32;
-            let envelope = (std::f32::consts::PI * progress).sin().powi(2) * (-3. * progress).exp();
-            let phase = TAU * (start * t + (end - start) * t * t / (2. * duration));
-            0.12 * envelope * (phase.sin() + 0.15 * (2. * phase).sin())
+            let release = (1. - progress).powi(2);
+            voices
+                .iter()
+                .map(|&(start, end, gain, delay)| {
+                    if t <= delay {
+                        return 0.;
+                    }
+                    let voice_duration = duration - delay;
+                    let voice_t = t - delay;
+                    let voice_progress = (voice_t / voice_duration).min(1.);
+                    let attack = smoothstep((voice_t / 0.006).min(1.));
+                    let phase = TAU
+                        * (start * voice_t
+                            + (end - start) * voice_t * voice_t / (2. * voice_duration));
+                    gain * attack
+                        * release
+                        * (phase.sin() + 0.08 * (2. * phase).sin())
+                        * (1. - 0.18 * voice_progress)
+                })
+                .sum::<f32>()
         })
         .collect()
+}
+
+fn smoothstep(value: f32) -> f32 {
+    value * value * (3. - 2. * value)
 }
 
 #[cfg(test)]
@@ -154,14 +185,40 @@ mod tests {
             assert!(
                 samples
                     .iter()
-                    .all(|sample| sample.is_finite() && sample.abs() < 0.14)
+                    .all(|sample| sample.is_finite() && sample.abs() < 0.12)
             );
             assert!(samples.iter().any(|sample| sample.abs() > 0.01));
             assert!(samples.first().unwrap().abs() < 0.00001);
             assert!(samples.last().unwrap().abs() < 0.00001);
+            assert!(
+                samples
+                    .windows(2)
+                    .all(|pair| (pair[1] - pair[0]).abs() < 0.02),
+                "{cue:?} contains a click-sized sample discontinuity"
+            );
         }
-        assert_ne!(synthesize(Cue::Navigate), synthesize(Cue::Select));
-        assert_ne!(synthesize(Cue::Select), synthesize(Cue::Back));
+    }
+
+    #[test]
+    fn cues_have_distinct_shapes_and_intents() {
+        let navigate = synthesize(Cue::Navigate);
+        let select = synthesize(Cue::Select);
+        let back = synthesize(Cue::Back);
+        assert!(navigate.len() < back.len());
+        assert!(back.len() < select.len());
+        assert!(waveform_distance(&navigate, &back) > 0.015);
+        assert!(waveform_distance(&navigate, &select) > 0.015);
+        assert!(waveform_distance(&back, &select) > 0.015);
+    }
+
+    fn waveform_distance(left: &[f32], right: &[f32]) -> f32 {
+        let count = left.len().min(right.len());
+        left[..count]
+            .iter()
+            .zip(&right[..count])
+            .map(|(left, right)| (left - right).abs())
+            .sum::<f32>()
+            / count as f32
     }
 
     #[test]
@@ -212,7 +269,11 @@ mod tests {
             "rapid navigation is throttled"
         );
         feedback.play(&sdl, Cue::Back);
-        assert!(feedback.device.as_ref().unwrap().size() <= (RATE as u32 / 10) * 4);
+        assert_eq!(
+            feedback.device.as_ref().unwrap().size(),
+            (synthesize(Cue::Back).len() * std::mem::size_of::<f32>()) as u32,
+            "a new cue replaces queued audio instead of following stale cues"
+        );
         feedback.sync(true, false);
         assert!(feedback.device.is_none());
         feedback.play(&sdl, Cue::Select);
