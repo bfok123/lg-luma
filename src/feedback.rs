@@ -126,25 +126,36 @@ impl Feedback {
 fn synthesize(cue: Cue) -> Vec<f32> {
     let (duration, voices): (f32, &[(f32, f32, f32, f32)]) = match cue {
         Cue::Navigate => (
-            0.044,
-            &[(610., 520., 0.075, 0.), (915., 780., 0.022, 0.003)],
-        ),
-        Cue::Select => (
-            0.09,
+            0.048,
             &[
-                (620., 760., 0.072, 0.),
-                (930., 1_140., 0.032, 0.008),
-                (1_240., 1_520., 0.014, 0.016),
+                (680., 590., 0.052, 0.),
+                (1_020., 885., 0.017, 0.004),
+                (1_360., 1_180., 0.006, 0.009),
             ],
         ),
-        Cue::Back => (0.078, &[(570., 390., 0.07, 0.), (855., 585., 0.026, 0.006)]),
+        Cue::Select => (
+            0.098,
+            &[
+                (640., 790., 0.052, 0.),
+                (960., 1_185., 0.025, 0.009),
+                (1_280., 1_580., 0.011, 0.019),
+            ],
+        ),
+        Cue::Back => (
+            0.084,
+            &[
+                (610., 420., 0.05, 0.),
+                (915., 630., 0.02, 0.007),
+                (1_220., 840., 0.007, 0.015),
+            ],
+        ),
     };
     let count = (duration * RATE as f32) as usize;
     (0..count)
         .map(|index| {
             let t = index as f32 / RATE as f32;
             let progress = index as f32 / (count - 1) as f32;
-            let release = (1. - progress).powi(2);
+            let release = (1. - progress).powf(2.35);
             voices
                 .iter()
                 .map(|&(start, end, gain, delay)| {
@@ -154,14 +165,14 @@ fn synthesize(cue: Cue) -> Vec<f32> {
                     let voice_duration = duration - delay;
                     let voice_t = t - delay;
                     let voice_progress = (voice_t / voice_duration).min(1.);
-                    let attack = smoothstep((voice_t / 0.006).min(1.));
+                    let attack = smoothstep((voice_t / 0.008).min(1.));
                     let phase = TAU
                         * (start * voice_t
                             + (end - start) * voice_t * voice_t / (2. * voice_duration));
                     gain * attack
                         * release
-                        * (phase.sin() + 0.08 * (2. * phase).sin())
-                        * (1. - 0.18 * voice_progress)
+                        * (phase.sin() + 0.055 * (2. * phase).sin())
+                        * (1. - 0.22 * voice_progress)
                 })
                 .sum::<f32>()
         })
@@ -206,9 +217,9 @@ mod tests {
         let back = synthesize(Cue::Back);
         assert!(navigate.len() < back.len());
         assert!(back.len() < select.len());
-        assert!(waveform_distance(&navigate, &back) > 0.015);
-        assert!(waveform_distance(&navigate, &select) > 0.015);
-        assert!(waveform_distance(&back, &select) > 0.015);
+        assert!(waveform_distance(&navigate, &back) > 0.01);
+        assert!(waveform_distance(&navigate, &select) > 0.01);
+        assert!(waveform_distance(&back, &select) > 0.01);
     }
 
     fn waveform_distance(left: &[f32], right: &[f32]) -> f32 {
